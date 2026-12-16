@@ -10,8 +10,8 @@ Python 3.11 or later is required. From this directory in PowerShell:
 
 ```powershell
 python -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-.venv/Scripts/python.exe -m uvicorn support_desk.app:create_app --factory --host 127.0.0.1 --port 8766
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe -m uvicorn support_desk.app:create_app --factory --host 127.0.0.1 --port 8766
 ```
 
 Open [http://127.0.0.1:8766](http://127.0.0.1:8766). On macOS or Linux use `.venv/bin/python` for the same commands.
@@ -28,32 +28,13 @@ All generated files stay in ignored `data/`, or the directory named by `SUPPORT_
 
 ## How it works
 
-```mermaid
-flowchart TD
-  Upload[Representative uploads PDF or DOCX] --> Index[Extract text and render full pages]
-  Index --> Embed[768-dimensional text and image embeddings]
-  Embed --> Store[Company-scoped document store]
-  Customer[Customer question and optional screenshot] --> Search[Separate text and image retrieval]
-  Store --> Search
-  Search --> Merge[Merge evidence by document and page]
-  Merge --> Judge[Relevance and answerability decisions]
-  Judge --> Gate{Both modality-specific thresholds pass?}
-  Gate -->|Yes| Answer[Grounded answer and page citations]
-  Gate -->|No, first attempt| Wider[Widen once from 2 to 8 per modality]
-  Wider --> Search
-  Gate -->|No, second attempt| Ticket[Human review ticket]
-  Ticket --> Reply[Representative replies in chat]
-  Reply -->|Save as knowledge| Embed
-  Index --> Events[Company-scoped event stream]
-  Ticket --> Events
-  Reply --> Events
-```
+![Multimodal support desk · Architecture and data flow](docs/architecture.svg)
 
 Text relevance, text answerability, image relevance, and image answerability are four separate database settings. A candidate must pass both scores for its modality. Model failures also open a ticket and produce a sanitized decision-log entry. Generation is never called when no evidence passes. Citation IDs must refer to accepted evidence; page images require authentication.
 
 The local backend uses SQLite and private filesystem storage. Bearer tokens map to company, user, and role on the server; caller-supplied company IDs are never trusted. Conversations are readable only by their owning customer identity. Representatives see tickets, settings, upload jobs, and decision logs for their company. Ticket resolution and optional knowledge insertion are atomic, including concurrent replies.
 
-## CODE MAP
+## Code map
 
 | File | Responsibility and connections |
 | --- | --- |
@@ -96,7 +77,7 @@ $env:INSFORGE_BASE_URL="https://your-project.insforge.app"
 $env:INSFORGE_ACCESS_TOKEN="your-user-scoped-access-token"
 $env:GENERATION_MODEL="a-vision-model-enabled-in-your-project"
 $env:SUPPORT_DATA_DIR="data-real-models"
-python -m uvicorn support_desk.app:create_app --factory --host 127.0.0.1 --port 8766
+./.venv/Scripts/python.exe -m uvicorn support_desk.app:create_app --factory --host 127.0.0.1 --port 8766
 ```
 
 Use a **new data directory** when changing embedding modes, so incompatible embeddings are never mixed. Remote mode starts with an empty store; upload your documents. The model ID is configurable, with no assumed gateway availability. Access tokens expire and must be refreshed by your identity integration. Service URLs require HTTPS except loopback; HTTP redirects and inherited proxy configuration are disabled for model/gateway requests.
@@ -113,7 +94,7 @@ For the optional JavaScript client, run `npm install` in `integration/` and impo
 
 ```powershell
 $env:PYTHONDONTWRITEBYTECODE="1"
-python -B -m pytest -p no:cacheprovider -q
+./.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q
 ```
 
 The default fixture includes a deliberately image-only error-code page. Offline retrieval uses its **handwritten synthetic caption**, hashed term vectors, and lexical coverage; it neither reads pixels nor produces calibrated probabilities. Uploaded scanned pages and screenshots need remote mode for real visual understanding. In demo mode, a screenshot description is explicit user-provided retrieval metadata. Offline answers quote evidence instead of generating new prose, so a saved knowledge answer may include its stored question.
